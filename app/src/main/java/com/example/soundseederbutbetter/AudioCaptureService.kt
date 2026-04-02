@@ -17,6 +17,7 @@ class AudioCaptureService: Service() {
     private var mediaProjection: MediaProjection? = null
     private var audioRecord: AudioRecord? = null
     private var isCapturing = false
+    private var audioFileWriter: AudioFileWriter? = null;
 
     override fun onBind(p0: Intent?): IBinder? {
         return null;
@@ -76,6 +77,8 @@ class AudioCaptureService: Service() {
             .build()
 
         audioRecord?.startRecording()
+        audioFileWriter = AudioFileWriter(this)
+        audioFileWriter?.start()
         isCapturing = true
         Log.d("AudioCaptureService", "Started audio capture")
 
@@ -88,6 +91,7 @@ class AudioCaptureService: Service() {
                     // TODO: send buffer over WebSocket
                     val isAllZeros = buffer.all { it == 0.toByte() }
                     Log.d("AudioCaptureService", "Read $bytesRead bytes | silence: $isAllZeros")
+                    audioFileWriter?.write(buffer, bytesRead)
                 }
             }
         }.start()
@@ -101,6 +105,8 @@ class AudioCaptureService: Service() {
         audioRecord = null
         mediaProjection?.stop()
         mediaProjection = null
+        audioFileWriter?.stop()
+        audioFileWriter = null
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
         Log.d("AudioCaptureService", "Stopped audio capture")
