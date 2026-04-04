@@ -27,6 +27,8 @@ class MainActivity : ComponentActivity() {
     private lateinit var mediaProjectionManager: MediaProjectionManager
     private lateinit var projectionLauncher: ActivityResultLauncher<Intent>
 
+    private lateinit var clientSocket: SocketClient;
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -50,7 +52,7 @@ class MainActivity : ComponentActivity() {
         }
 
         setContent {
-            MainScreen(start = ::start, stop = ::stop)
+            MainScreen(start = ::start, stop = ::stop, startClient = ::startClient)
         }
     }
 
@@ -65,11 +67,16 @@ class MainActivity : ComponentActivity() {
         }
         startService(intent)
     }
+
+    private fun startClient() {
+        clientSocket = SocketClient();
+        clientSocket.startClient();
+    }
 }
 
 @Composable
-fun MainScreen(start: () -> Unit, stop: () -> Unit) {
-    RolePickerScreen(start, stop)
+fun MainScreen(start: () -> Unit, stop: () -> Unit, startClient: () -> Unit) {
+    RolePickerScreen(start, stop, startClient)
 
 //    var role by remember { mutableStateOf<String?>(null) } // "host" or "client"
 
@@ -83,7 +90,7 @@ fun MainScreen(start: () -> Unit, stop: () -> Unit) {
 }
 
 @Composable
-fun RolePickerScreen(start: () -> Unit, stop: () -> Unit) {
+fun RolePickerScreen(start: () -> Unit, stop: () -> Unit, startClient: () -> Unit) {
     Column(
         modifier = Modifier.fillMaxSize(),
         verticalArrangement = Arrangement.Center,
@@ -103,6 +110,13 @@ fun RolePickerScreen(start: () -> Unit, stop: () -> Unit) {
             modifier = Modifier.width(200.dp)
         ) {
             Text("Join")
+        }
+        Spacer(modifier = Modifier.height(16.dp))
+        Button(
+            onClick = { startClient() },
+            modifier = Modifier.width(200.dp)
+        ) {
+            Text("Client connect")
         }
     }
 }

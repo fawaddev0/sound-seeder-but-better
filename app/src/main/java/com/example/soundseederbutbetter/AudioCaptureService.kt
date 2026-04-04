@@ -10,6 +10,7 @@ import android.media.AudioRecord
 import android.media.projection.MediaProjection
 import android.media.projection.MediaProjectionManager
 import android.os.IBinder
+import android.telephony.mbms.StreamingService
 import android.util.Log
 
 class AudioCaptureService: Service() {
@@ -18,6 +19,8 @@ class AudioCaptureService: Service() {
     private var audioRecord: AudioRecord? = null
     private var isCapturing = false
     private var audioFileWriter: AudioFileWriter? = null;
+
+    private var streamServer: SocketStreamServer? = null;
 
     override fun onBind(p0: Intent?): IBinder? {
         return null;
@@ -43,6 +46,10 @@ class AudioCaptureService: Service() {
         if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
             Log.d("AudioCaptureService", "Mic permission not granted")
         }
+
+        // Initialize streaming server
+        streamServer = SocketStreamServer();
+        streamServer?.initStreamingServer();
 
         // foreground service needs a notification — required by Android
         startForeground(NotificationHelper.NOTIFICATION_ID, NotificationHelper.createNotification(this));
@@ -77,8 +84,8 @@ class AudioCaptureService: Service() {
             .build()
 
         audioRecord?.startRecording()
-        audioFileWriter = AudioFileWriter(this)
-        audioFileWriter?.start()
+//        audioFileWriter = AudioFileWriter(this)
+//        audioFileWriter?.start()
         isCapturing = true
         Log.d("AudioCaptureService", "Started audio capture")
 
@@ -91,7 +98,9 @@ class AudioCaptureService: Service() {
                     // TODO: send buffer over WebSocket
                     val isAllZeros = buffer.all { it == 0.toByte() }
                     Log.d("AudioCaptureService", "Read $bytesRead bytes | silence: $isAllZeros")
-                    audioFileWriter?.write(buffer, bytesRead)
+                    if (!isAllZeros) {
+                        streamServer?.sendAudioChunks(buffer, bytesRead);
+                    }
                 }
             }
         }.start()
@@ -107,6 +116,8 @@ class AudioCaptureService: Service() {
         mediaProjection = null
         audioFileWriter?.stop()
         audioFileWriter = null
+        streamServer?.stop();
+        streamServer = null;
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
         Log.d("AudioCaptureService", "Stopped audio capture")
