@@ -1,10 +1,12 @@
 package com.example.soundseederbutbetter
 
+import android.os.SystemClock
 import android.util.Log
 import java.io.OutputStream
 import java.net.ServerSocket
 import java.net.Socket
 import java.net.SocketAddress
+import java.nio.ByteBuffer
 
 /**
  * A socket server that streams audio chunks to the connected devices
@@ -15,6 +17,7 @@ class SocketStreamServer {
     private var client: Socket? = null;
     private var server: ServerSocket? = null;
     private var outputStream: OutputStream? = null;
+    private var hasSentTimestamp = false
 
     /**
      * Initializes socket server and handles client connections on separate thread
@@ -25,7 +28,14 @@ class SocketStreamServer {
                 server = ServerSocket(1234);
                 Log.d("StreamingServer", "Initialized the server");
                 client = server!!.accept();
+                client!!.tcpNoDelay = true;
                 outputStream = client!!.getOutputStream();
+                val startTime = System.currentTimeMillis()
+                val timeBytes = ByteBuffer.allocate(8).putLong(startTime).array()
+                outputStream?.write(timeBytes)
+                outputStream?.flush()
+                hasSentTimestamp = true
+                Log.d("StreamingServer", "Sent starting timestamp: $startTime")
                 Log.d("StreamingServer", "Client connected: ${client!!.inetAddress}");
             } catch (e: Exception) {
                 Log.d("StreamingServer", e.message.toString());
@@ -35,7 +45,6 @@ class SocketStreamServer {
 
     fun sendAudioChunks(buffer: ByteArray, bytesRead: Int) {
         try {
-            Log.d("StreamingServer", "Sending audio chunks")
             outputStream?.write(buffer, 0, bytesRead)
             outputStream?.flush()
         } catch (e: Exception) {

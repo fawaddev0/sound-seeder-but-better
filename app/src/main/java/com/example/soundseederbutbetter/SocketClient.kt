@@ -7,24 +7,17 @@ import android.util.Log
 import java.io.InputStream
 import java.net.Socket
 
-/**
- * A socket client that receives audio chunks from the SocketStreamServer
- */
 class SocketClient {
     private var socket: Socket? = null
     private var inputStream: InputStream? = null
     private var isRunning = false
 
-    // 1. Audio Configuration Constants (Must match Server)
     private val SAMPLE_RATE = 44100
     private val CHANNEL_CONFIG = AudioFormat.CHANNEL_OUT_STEREO
     private val AUDIO_FORMAT = AudioFormat.ENCODING_PCM_16BIT
 
     private var audioTrack: AudioTrack? = null
 
-    /**
-     * Connects to the server and starts listening for data on a background thread
-     */
     fun startClient() {
         Thread {
             try {
@@ -50,6 +43,10 @@ class SocketClient {
 
                 Log.d("StreamClient", "Connecting...")
                 socket = Socket("192.168.100.8", 1234)
+
+                // IMPORTANT: Disable Nagle's algorithm to prevent artificial TCP buffering
+                socket!!.tcpNoDelay = true
+
                 inputStream = socket!!.getInputStream()
                 isRunning = true
                 Log.d("StreamClient", "Connected to server!")
@@ -62,25 +59,80 @@ class SocketClient {
     }
 
     private fun receiveAudio() {
-        val buffer = ByteArray(8192) // Match this to your server's buffer size if possible
+        val dataBuffer = ByteArray(7096)
+        var isSynced = false
+        var bytesToSkip: Long = 0
+
         try {
+            // Start the track so it's ready to receive data immediately
             audioTrack?.play()
 
             while (isRunning && inputStream != null) {
-                val bytesRead = inputStream!!.read(buffer)
-                if (bytesRead == -1) break // Server closed the connection
 
-                // PROCESS DATA HERE
-                // You would typically pass 'buffer' to an AudioTrack for playback
-//                handleAudioData(buffer, bytesRead)
-                if (bytesRead > 0) {
-                    // This sends the bytes to the speaker
-                    audioTrack?.write(buffer, 0, bytesRead)
+                // STEP 1: Handle the initial Timestamp
+                // STEP 1: Handle the initial Timestamp
+                if (!isSynced) {
+                    val timeBuffer = ByteArray(8)
+                    var totalRead = 0
+
+                    while (totalRead < 8) {
+                        val r = inputStream!!.read(timeBuffer, totalRead, 8 - totalRead)
+                        if (r == -1) return
+                        totalRead += r
+                    }
+
+                    val hostStartTime = java.nio.ByteBuffer.wrap(timeBuffer).long
+                    val currentTime = System.currentTimeMillis()
+
+                    val lagMs = currentTime - hostStartTime
+
+                    // Safety check: Only apply skip if clocks are mostly synced and lag is reasonable (0 to 5 seconds)
+                    if (lagMs > 0 && lagMs < 5000) {
+                        // 44.1 frames per ms, and 4 bytes per frame = 176.4 bytes per millisecond
+                        var calculatedSkip = (lagMs * 176.4).toLong()
+
+                        // Snap to the nearest 4-byte boundary to prevent splitting an audio frame
+                        calculatedSkip -= (calculatedSkip % 4)
+                        bytesToSkip = calculatedSkip
+
+                        Log.d("Sync", "Host is ahead by ${lagMs}ms. Catching up by skipping $bytesToSkip bytes.")
+                    } else {
+                        // If lag is negative, or absurdly huge (clocks are out of sync), don't skip.
+                        Log.d("Sync", "Lag calculation out of bounds (${lagMs}ms). Defaulting to 0 skip.")
+                        bytesToSkip = 0
+                    }
+
+                    isSynced = true
+                    continue
                 }
-                Log.d("SteamingClient", "Received audio chunks $bytesRead")
+
+                // STEP 2: Read the audio stream
+                val bytesRead = inputStream!!.read(dataBuffer)
+                if (bytesRead <= 0) break
+
+                // STEP 3: The "Catch-Up" Mechanism (FIXED)
+                if (bytesToSkip > 0) {
+                    if (bytesToSkip >= bytesRead) {
+                        // We need to skip this entire chunk
+                        bytesToSkip -= bytesRead
+                        continue
+                    } else {
+                        // We need to skip part of this chunk, and play the rest
+                        val skipInt = bytesToSkip.toInt()
+                        val bytesToPlay = bytesRead - skipInt
+
+                        // Write starting from the 'skipInt' offset
+                        audioTrack?.write(dataBuffer, skipInt, bytesToPlay)
+                        bytesToSkip = 0
+                        continue
+                    }
+                }
+
+                // STEP 4: Play the synchronized data (Normal operation)
+                audioTrack?.write(dataBuffer, 0, bytesRead)
             }
         } catch (e: Exception) {
-            Log.e("StreamClient", "Read error: ${e.message}")
+            Log.e("Client", "Stream error: ${e.message}")
         } finally {
             stopClient()
         }

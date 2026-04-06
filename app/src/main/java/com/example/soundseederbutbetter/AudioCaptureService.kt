@@ -95,12 +95,7 @@ class AudioCaptureService: Service() {
             while (isCapturing) {
                 val bytesRead = audioRecord?.read(buffer, 0, buffer.size) ?: 0
                 if (bytesRead > 0) {
-                    // TODO: send buffer over WebSocket
-                    val isAllZeros = buffer.all { it == 0.toByte() }
-                    Log.d("AudioCaptureService", "Read $bytesRead bytes | silence: $isAllZeros")
-                    if (!isAllZeros) {
-                        streamServer?.sendAudioChunks(buffer, bytesRead);
-                    }
+                    streamServer?.sendAudioChunks(buffer, bytesRead);
                 }
             }
         }.start()
