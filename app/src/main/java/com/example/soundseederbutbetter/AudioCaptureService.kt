@@ -20,7 +20,7 @@ class AudioCaptureService: Service() {
     private var isCapturing = false
     private var audioFileWriter: AudioFileWriter? = null;
 
-    private var streamServer: SocketStreamServer? = null;
+//    private var streamServer: SocketStreamServer? = null;
 
     override fun onBind(p0: Intent?): IBinder? {
         return null;
@@ -48,8 +48,8 @@ class AudioCaptureService: Service() {
         }
 
         // Initialize streaming server
-        streamServer = SocketStreamServer();
-        streamServer?.initStreamingServer();
+//        streamServer = SocketStreamServer();
+//        streamServer?.initStreamingServer();
 
         // foreground service needs a notification — required by Android
         startForeground(NotificationHelper.NOTIFICATION_ID, NotificationHelper.createNotification(this));
@@ -94,9 +94,9 @@ class AudioCaptureService: Service() {
             val buffer = ByteArray(bufferSize)
             while (isCapturing) {
                 val bytesRead = audioRecord?.read(buffer, 0, buffer.size) ?: 0
-                if (bytesRead > 0) {
-                    streamServer?.sendAudioChunks(buffer, bytesRead);
-                }
+//                if (bytesRead > 0) {
+//                    streamServer?.sendAudioChunks(buffer, bytesRead);
+//                }
             }
         }.start()
     }
@@ -111,8 +111,8 @@ class AudioCaptureService: Service() {
         mediaProjection = null
         audioFileWriter?.stop()
         audioFileWriter = null
-        streamServer?.stop();
-        streamServer = null;
+//        streamServer?.stop();
+//        streamServer = null;
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
         Log.d("AudioCaptureService", "Stopped audio capture")

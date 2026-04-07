@@ -1,11 +1,9 @@
 package com.example.soundseederbutbetter
 
-import android.os.SystemClock
 import android.util.Log
 import java.io.OutputStream
 import java.net.ServerSocket
 import java.net.Socket
-import java.net.SocketAddress
 import java.nio.ByteBuffer
 
 /**
@@ -13,7 +11,7 @@ import java.nio.ByteBuffer
  * - Maintains a list of connected clients
  * - Exports necessary functions to stream audio chunks from AudioCaptureService.kt
  */
-class SocketStreamServer {
+class SocketServer {
     private var client: Socket? = null;
     private var server: ServerSocket? = null;
     private var outputStream: OutputStream? = null;
@@ -22,14 +20,21 @@ class SocketStreamServer {
     /**
      * Initializes socket server and handles client connections on separate thread
      */
-    fun initStreamingServer() {
+    fun initStreamingServer(
+        onClientConnected: () -> Unit,
+        onClientDisconnected: () -> Unit
+    ) {
         Thread {
             try {
                 server = ServerSocket(1234);
                 Log.d("StreamingServer", "Initialized the server");
+
+                // Accept incoming connections
                 client = server!!.accept();
                 client!!.tcpNoDelay = true;
                 outputStream = client!!.getOutputStream();
+
+                // Send current timestamp for sync
                 val startTime = System.currentTimeMillis()
                 val timeBytes = ByteBuffer.allocate(8).putLong(startTime).array()
                 outputStream?.write(timeBytes)
@@ -37,6 +42,9 @@ class SocketStreamServer {
                 hasSentTimestamp = true
                 Log.d("StreamingServer", "Sent starting timestamp: $startTime")
                 Log.d("StreamingServer", "Client connected: ${client!!.inetAddress}");
+
+                // Update UI that a client has connected
+                onClientConnected();
             } catch (e: Exception) {
                 Log.d("StreamingServer", e.message.toString());
             }

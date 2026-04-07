@@ -18,42 +18,42 @@ class SocketClient {
 
     private var audioTrack: AudioTrack? = null
 
-    fun startClient() {
+    fun connect(ip: String) {
         Thread {
             try {
-                val minBufferSize = AudioTrack.getMinBufferSize(SAMPLE_RATE, CHANNEL_CONFIG, AUDIO_FORMAT)
+//                val minBufferSize = AudioTrack.getMinBufferSize(SAMPLE_RATE, CHANNEL_CONFIG, AUDIO_FORMAT)
+//
+//                audioTrack = AudioTrack.Builder()
+//                    .setAudioAttributes(
+//                        AudioAttributes.Builder()
+//                            .setUsage(AudioAttributes.USAGE_MEDIA)
+//                            .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+//                            .build()
+//                    )
+//                    .setAudioFormat(
+//                        AudioFormat.Builder()
+//                            .setEncoding(AUDIO_FORMAT)
+//                            .setSampleRate(SAMPLE_RATE)
+//                            .setChannelMask(CHANNEL_CONFIG)
+//                            .build()
+//                    )
+//                    .setBufferSizeInBytes(minBufferSize)
+//                    .setTransferMode(AudioTrack.MODE_STREAM)
+//                    .build()
 
-                audioTrack = AudioTrack.Builder()
-                    .setAudioAttributes(
-                        AudioAttributes.Builder()
-                            .setUsage(AudioAttributes.USAGE_MEDIA)
-                            .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-                            .build()
-                    )
-                    .setAudioFormat(
-                        AudioFormat.Builder()
-                            .setEncoding(AUDIO_FORMAT)
-                            .setSampleRate(SAMPLE_RATE)
-                            .setChannelMask(CHANNEL_CONFIG)
-                            .build()
-                    )
-                    .setBufferSizeInBytes(minBufferSize)
-                    .setTransferMode(AudioTrack.MODE_STREAM)
-                    .build()
-
-                Log.d("StreamClient", "Connecting...")
-                socket = Socket("192.168.100.8", 1234)
+                Log.d("SocketClient", "Connecting...")
+                socket = Socket(ip, 1234)
 
                 // IMPORTANT: Disable Nagle's algorithm to prevent artificial TCP buffering
                 socket!!.tcpNoDelay = true
 
                 inputStream = socket!!.getInputStream()
                 isRunning = true
-                Log.d("StreamClient", "Connected to server!")
+                Log.d("SocketClient", "Connected to server!")
 
-                receiveAudio()
+//                receiveAudio()
             } catch (e: Exception) {
-                Log.e("StreamClient", "Connection error: ${e.message}")
+                Log.e("SocketClient", "Connection error: ${e.message}")
             }
         }.start()
     }
@@ -144,10 +144,10 @@ class SocketClient {
             inputStream?.close()
             socket?.close()
         } catch (e: Exception) {
-            Log.e("StreamClient", "Close error: ${e.message}")
+            Log.e("SocketClient", "Close error: ${e.message}")
         }
         inputStream = null
         socket = null
-        Log.d("StreamClient", "Client stopped")
+        Log.d("SocketClient", "Client stopped")
     }
 }
